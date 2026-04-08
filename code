@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Tabla Periódica - Fusión Nuclear Cuántica</title>
+    <style>
+        * { box-sizing: border-box; user-select: none; }
+        :root {
+            --neon: #00f2ff;
+            --bg: #05080a;
+            --glass: rgba(10, 25, 30, 0.88);
+            --card-glass: rgba(0, 0, 0, 0.75);
+        }
+        body {
+            margin: 0;
+            background: radial-gradient(circle at 20% 30%, #0a1217, #010101);
+            color: #eef;
+            font-family: 'Segoe UI', 'Roboto', sans-serif;
+            overflow: hidden;
+        }
+        #ui-layer {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            padding: 15px 20px;
+            box-sizing: border-box;
+            overflow-y: auto;
+        }
+        .title-bar {
+            pointer-events: auto;
+            margin-bottom: 15px;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(8px);
+            border-radius: 20px;
+            padding: 8px 20px;
+            display: inline-block;
+            width: fit-content;
+            border-left: 4px solid var(--neon);
+        }
+        .title-bar h2 { margin: 0; color: var(--neon); letter-spacing: 2px; }
+        .title-bar p { margin: 4px 0 0; font-size: 0.75rem; opacity: 0.7; }
+        .table-wrapper {
+            pointer-events: auto;
+            width: 100%;
+            overflow-x: auto;
+            background: rgba(0,0,0,0.3);
+            border-radius: 24px;
+            padding: 10px;
+            backdrop-filter: blur(2px);
+            transition: opacity 0.3s;
+        }
+        #periodic-grid {
+            display: grid;
+            grid-template-columns: repeat(18, minmax(58px, 72px));
+            gap: 5px;
+            justify-content: center;
+            margin-bottom: 16px;
+        }
+        .element {
+            background: var(--glass);
+            border: 1px solid rgba(0, 242, 255, 0.3);
+            border-radius: 12px;
+            padding: 6px 2px;
+            text-align: center;
+            cursor: pointer;
+            transition: 0.2s;
+            backdrop-filter: blur(4px);
+        }
+        .element:hover {
+            background: var(--neon);
+            color: #000;
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: 0 0 14px var(--neon);
+        }
+        .element .atomic-number { font-size: 0.65rem; opacity: 0.8; }
+        .element .symbol { font-size: 1.3rem; font-weight: bold; }
+        .element .name-small { font-size: 0.55rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .lanthanide-actinide-row {
+            display: grid;
+            grid-template-columns: repeat(18, minmax(58px, 72px));
+            gap: 5px;
+            margin-top: 12px;
+            justify-content: center;
+        }
+        .section-label {
+            grid-column: span 2;
+            font-size: 0.7rem;
+            background: #1f2a2e;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 20px;
+        }
+        #info-panel {
+            position: absolute;
+            right: 20px;
+            top: 80px;
+            width: 360px;
+            max-height: 85vh;
+            overflow-y: auto;
+            background: var(--card-glass);
+            backdrop-filter: blur(16px);
+            border-radius: 28px;
+            border-right: 2px solid var(--neon);
+            padding: 20px;
+            pointer-events: auto;
+            display: none;
+            box-shadow: -8px 8px 30px rgba(0,0,0,0.6);
+            z-index: 30;
+            font-size: 0.85rem;
+        }
+        .info-header { border-bottom: 1px solid var(--neon); margin-bottom: 12px; }
+        .info-header h1 { margin: 0; font-size: 2rem; color: var(--neon); }
+        .info-props {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin: 12px 0;
+            background: rgba(0,0,0,0.5);
+            padding: 12px;
+            border-radius: 20px;
+        }
+        .prop { font-size: 0.75rem; }
+        .prop strong { color: #ffcc88; }
+        .methodology { font-size: 0.7rem; border-top: 1px solid #2c3e3f; padding-top: 12px; margin-top: 12px; }
+        button {
+            background: transparent;
+            border: 1px solid var(--neon);
+            color: var(--neon);
+            padding: 10px;
+            width: 100%;
+            margin-top: 12px;
+            border-radius: 40px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+        button:hover { background: var(--neon); color: black; box-shadow: 0 0 12px var(--neon); }
+        canvas { display: block; position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+        .close-panel { position: absolute; top: 12px; right: 20px; background: none; border: none; font-size: 20px; cursor: pointer; color: var(--neon); width: auto; margin: 0; }
+        
+        /* Botones inferiores */
+        .bottom-buttons {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            z-index: 40;
+            display: flex;
+            gap: 12px;
+            pointer-events: none;
+        }
+        .bottom-buttons button {
+            pointer-events: auto;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--neon);
+            border-radius: 40px;
+            cursor: pointer;
+            transition: 0.2s;
+            font-weight: bold;
+            margin: 0;
+        }
+        #back-to-table-btn {
+            padding: 8px 16px;
+            font-size: 0.9rem;
+        }
+        #menu-main-btn {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            font-size: 1.6rem;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0,0,0,0.75);
+        }
+        #menu-main-btn:hover, #back-to-table-btn:hover {
+            background: var(--neon);
+            color: black;
+            transform: scale(1.05);
+        }
+        
+        .fusion-message {
+            position: fixed;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--neon);
+            border-radius: 40px;
+            padding: 6px 16px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            color: var(--neon);
+            z-index: 50;
+            display: none;
+            white-space: nowrap;
+            font-family: monospace;
+            letter-spacing: 2px;
+            pointer-events: none;
+        }
+        .utility-text {
+            background: rgba(0,0,0,0.4);
+            border-radius: 16px;
+            padding: 8px;
+            margin-top: 10px;
+            font-size: 0.75rem;
+            border-left: 3px solid #ffcc88;
+        }
+        .fusion-origin {
+            background: rgba(0, 242, 255, 0.15);
+            border-radius: 16px;
+            padding: 6px 10px;
+            margin: 8px 0;
+            font-size: 0.7rem;
+            color: #aaffdd;
+            text-align: center;
+        }
+        .table-hidden .table-wrapper,
+        .table-hidden .lanthanide-actinide-row {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+<div id="ui-layer">
+    <div class="title-bar">
+        <h2>⚛️ QUANTUM FUSION ENGINE</h2>
+        <p>nubes de probabilidad | fusión nuclear | aplicaciones reales</p>
+    </div>
+    <div class="table-wrapper" id="table-wrapper">
+        <div id="periodic-grid"></div>
+        <div id="lanthanide-row" class="lanthanide-actinide-row"></div>
+        <div id="actinide-row" class="lanthanide-actinide-row"></div>
+    </div>
+</div>
+
+<div id="info-panel">
+    <button class="close-panel" onclick="document.getElementById('info-panel').style.display='none'">✖</button>
+    <div class="info-header">
+        <h1 id="el-symbol">—</h1>
+        <h3 id="el-name">Elemento</h3>
+    </div>
+    <div id="el-config" style="color: #ffcc66; font-family: monospace;">configuración</div>
+    <div class="info-props" id="props-container"></div>
+    <div id="fusion-origin" class="fusion-origin" style="display: none;"></div>
+    <div id="utility-container" class="utility-text"></div>
+    <div id="occurrence-container" class="utility-text"></div>
+    <p id="el-desc" style="font-size:0.85rem; line-height:1.4;">Descripción cuántica</p>
+    <div class="methodology">
+        <strong>🧪 Fusión nuclear</strong><br>
+        Simulación de fusión: dos núcleos se acercan, emiten partículas y se combinan.
+        <p id="orbital-info" style="margin-top:6px;">Orbitales según configuración</p>
+    </div>
+    <button onclick="zoomToAtom()">🔍 Enfocar / alejar</button>
+    <div class="fusion-selector">
+        <select id="fusionTargetSelect"></select>
+        <button id="fusionBtn">💥 Fusionar con este</button>
+    </div>
+</div>
+
+<div class="bottom-buttons">
+    <button id="back-to-table-btn">← Volver a la tabla</button>
+    <button id="menu-main-btn">🏠</button>
+</div>
+<div id="fusionMessage" class="fusion-message">⚛️ FUSIÓN NUCLEAR EN CURSO ⚛️</div>
+
+<script type="importmap">
+    { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+
+<script type="module">
+    import * as THREE from 'three';
+
+    // --------------------------------------------------------------
+    // DATOS COMPLETOS DE 118 ELEMENTOS + UTILIDADES Y OCURRENCIA
+    // --------------------------------------------------------------
+    const elementNames = [
+        "Hidrógeno","Helio","Litio","Berilio","Boro","Carbono","Nitrógeno","Oxígeno","Flúor","Neón",
+        "Sodio","Magnesio","Aluminio","Silicio","Fósforo","Azufre","Cloro","Argón","Potasio","Calcio",
+        "Escandio","Titanio","Vanadio","Cromo","Manganeso","Hierro","Cobalto","Níquel","Cobre","Zinc",
+        "Galio","Germanio","Arsénico","Selenio","Bromo","Kriptón","Rubidio","Estroncio","Itrio","Circonio",
+        "Niobio","Molibdeno","Tecnecio","Rutenio","Rodio","Paladio","Plata","Cadmio","Indio","Estaño",
+        "Antimonio","Telurio","Yodo","Xenón","Cesio","Bario","Lantano","Cerio","Praseodimio","Neodimio",
+        "Prometio","Samario","Europio","Gadolinio","Terbio","Disprosio","Holmio","Erbio","Tulio","Iterbio",
+        "Lutecio","Hafnio","Tantalio","Wolframio","Renio","Osmio","Iridio","Platino","Oro","Mercurio",
+        "Talio","Plomo","Bismuto","Polonio","Astato","Radón","Francio","Radio","Actinio","Torio",
+        "Protactinio","Uranio","Neptunio","Plutonio","Americio","Curio","Berkelio","Californio","Einstenio","Fermio",
+        "Mendelevio","Nobelio","Lawrenceio","Rutherfordio","Dubnio","Seaborgio","Bohrio","Hasio","Meitnerio","Darmstadtio",
+        "Roentgenio","Copernicio","Nihonio","Flerovio","Moscovio","Livermorio","Teneso","Oganesón"
+    ];
+    const symbols = [
+        "H","He","Li","Be","B","C","N","O","F","Ne","Na","Mg","Al","Si","P","S","Cl","Ar","K","Ca",
+        "Sc","Ti","V","Cr","Mn","Fe","Co","Ni","Cu","Zn","Ga","Ge","As","Se","Br","Kr","Rb","Sr","Y","Zr",
+        "Nb","Mo","Tc","Ru","Rh","Pd","Ag","Cd","In","Sn","Sb","Te","I","Xe","Cs","Ba","La","Ce","Pr","Nd",
+        "Pm","Sm","Eu","Gd","Tb","Dy","Ho","Er","Tm","Yb","Lu","Hf","Ta","W","Re","Os","Ir","Pt","Au","Hg",
+        "Tl","Pb","Bi","Po","At","Rn","Fr","Ra","Ac","Th","Pa","U","Np","Pu","Am","Cm","Bk","Cf","Es","Fm",
+        "Md","No","Lr","Rf","Db","Sg","Bh","Hs","Mt","Ds","Rg","Cn","Nh","Fl","Mc","Lv","Ts","Og"
+    ];
+    const configs = [
+        "1s¹","1s²","[He] 2s¹","[He] 2s²","[He] 2s² 2p¹","[He] 2s² 2p²","[He] 2s² 2p³","[He] 2s² 2p⁴","[He] 2s² 2p⁵","[He] 2s² 2p⁶",
+        "[Ne] 3s¹","[Ne] 3s²","[Ne] 3s² 3p¹","[Ne] 3s² 3p²","[Ne] 3s² 3p³","[Ne] 3s² 3p⁴","[Ne] 3s² 3p⁵","[Ne] 3s² 3p⁶","[Ar] 4s¹","[Ar] 4s²",
+        "[Ar] 3d¹ 4s²","[Ar] 3d² 4s²","[Ar] 3d³ 4s²","[Ar] 3d⁵ 4s¹","[Ar] 3d⁵ 4s²","[Ar] 3d⁶ 4s²","[Ar] 3d⁷ 4s²","[Ar] 3d⁸ 4s²","[Ar] 3d¹⁰ 4s¹","[Ar] 3d¹⁰ 4s²",
+        "[Ar] 3d¹⁰ 4s² 4p¹","[Ar] 3d¹⁰ 4s² 4p²","[Ar] 3d¹⁰ 4s² 4p³","[Ar] 3d¹⁰ 4s² 4p⁴","[Ar] 3d¹⁰ 4s² 4p⁵","[Ar] 3d¹⁰ 4s² 4p⁶","[Kr] 5s¹","[Kr] 5s²","[Kr] 4d¹ 5s²","[Kr] 4d² 5s²",
+        "[Kr] 4d⁴ 5s¹","[Kr] 4d⁵ 5s¹","[Kr] 4d⁵ 5s²","[Kr] 4d⁷ 5s¹","[Kr] 4d⁸ 5s¹","[Kr] 4d¹⁰","[Kr] 4d¹⁰ 5s¹","[Kr] 4d¹⁰ 5s²","[Kr] 4d¹⁰ 5s² 5p¹","[Kr] 4d¹⁰ 5s² 5p²",
+        "[Kr] 4d¹⁰ 5s² 5p³","[Kr] 4d¹⁰ 5s² 5p⁴","[Kr] 4d¹⁰ 5s² 5p⁵","[Kr] 4d¹⁰ 5s² 5p⁶","[Xe] 6s¹","[Xe] 6s²","[Xe] 5d¹ 6s²","[Xe] 4f¹ 5d¹ 6s²","[Xe] 4f³ 6s²","[Xe] 4f⁴ 6s²",
+        "[Xe] 4f⁵ 6s²","[Xe] 4f⁶ 6s²","[Xe] 4f⁷ 6s²","[Xe] 4f⁷ 5d¹ 6s²","[Xe] 4f⁹ 6s²","[Xe] 4f¹⁰ 6s²","[Xe] 4f¹¹ 6s²","[Xe] 4f¹² 6s²","[Xe] 4f¹³ 6s²","[Xe] 4f¹⁴ 6s²",
+        "[Xe] 4f¹⁴ 5d¹ 6s²","[Xe] 4f¹⁴ 5d² 6s²","[Xe] 4f¹⁴ 5d³ 6s²","[Xe] 4f¹⁴ 5d⁴ 6s²","[Xe] 4f¹⁴ 5d⁵ 6s²","[Xe] 4f¹⁴ 5d⁶ 6s²","[Xe] 4f¹⁴ 5d⁷ 6s²","[Xe] 4f¹⁴ 5d⁹ 6s¹","[Xe] 4f¹⁴ 5d¹⁰ 6s¹","[Xe] 4f¹⁴ 5d¹⁰ 6s²",
+        "[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p¹","[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p²","[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p³","[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p⁴","[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p⁵","[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p⁶","[Rn] 7s¹","[Rn] 7s²","[Rn] 6d¹ 7s²","[Rn] 6d² 7s²",
+        "[Rn] 5f² 6d¹ 7s²","[Rn] 5f³ 6d¹ 7s²","[Rn] 5f⁴ 6d¹ 7s²","[Rn] 5f⁶ 7s²","[Rn] 5f⁷ 7s²","[Rn] 5f⁷ 6d¹ 7s²","[Rn] 5f⁹ 7s²","[Rn] 5f¹⁰ 7s²","[Rn] 5f¹¹ 7s²","[Rn] 5f¹² 7s²",
+        "[Rn] 5f¹³ 7s²","[Rn] 5f¹⁴ 7s²","[Rn] 5f¹⁴ 6d¹ 7s²","[Rn] 5f¹⁴ 6d² 7s²","[Rn] 5f¹⁴ 6d³ 7s²","[Rn] 5f¹⁴ 6d⁴ 7s²","[Rn] 5f¹⁴ 6d⁵ 7s²","[Rn] 5f¹⁴ 6d⁶ 7s²","[Rn] 5f¹⁴ 6d⁷ 7s²","[Rn] 5f¹⁴ 6d⁸ 7s²",
+        "[Rn] 5f¹⁴ 6d¹⁰ 7s²","[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p¹","[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p²","[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p³","[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p⁴","[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p⁵","[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p⁶"
+    ];
+    const masses = [
+        1.008,4.0026,6.94,9.012,10.81,12.011,14.007,15.999,18.998,20.180,22.990,24.305,26.982,28.086,30.974,32.06,35.45,39.948,39.098,40.078,
+        44.956,47.867,50.942,51.996,54.938,55.845,58.933,58.693,63.546,65.38,69.723,72.630,74.922,78.971,79.904,83.798,85.468,87.62,88.906,91.224,
+        92.906,95.95,98,101.07,102.91,106.42,107.87,112.41,114.82,118.71,121.76,127.60,126.90,131.29,132.91,137.33,138.91,140.12,140.91,144.24,
+        145,150.36,151.96,157.25,158.93,162.50,164.93,167.26,168.93,173.05,174.97,178.49,180.95,183.84,186.21,190.23,192.22,195.08,196.97,200.59,
+        204.38,207.2,208.98,209,210,222,223,226,227,232.04,231.04,238.03,237,244,243,247,247,251,252,257,
+        258,259,266,267,268,269,270,269,278,281,282,285,286,289,290,293,294,294
+    ];
+    const categories = [
+        "No metal","Gas noble","Metal alcalino","Alcalinotérreo","Metaloide","No metal","No metal","No metal","Halógeno","Gas noble",
+        "Metal alcalino","Alcalinotérreo","Metal","Metaloide","No metal","No metal","Halógeno","Gas noble","Metal alcalino","Alcalinotérreo",
+        "Metal transición","Metal transición","Metal transición","Metal transición","Metal transición","Metal transición","Metal transición","Metal transición","Metal transición","Metal transición",
+        "Metal","Metaloide","Metaloide","No metal","Halógeno","Gas noble","Metal alcalino","Alcalinotérreo","Metal transición","Metal transición",
+        "Metal transición","Metal transición","Metal transición","Metal transición","Metal transición","Metal transición","Metal transición","Metal transición","Metal","Metal",
+        "Metaloide","Metaloide","Halógeno","Gas noble","Metal alcalino","Alcalinotérreo","Lantánido","Lantánido","Lantánido","Lantánido",
+        "Lantánido","Lantánido","Lantánido","Lantánido","Lantánido","Lantánido","Lantánido","Lantánido","Lantánido","Lantánido",
+        "Lantánido","Metal transición","Metal transición","Metal transición","Metal transición","Metal transición","Metal transición","Metal transición","Metal transición","Metal",
+        "Metal","Metal","Metal","Metaloide","Halógeno","Gas noble","Metal alcalino","Alcalinotérreo","Actínido","Actínido",
+        "Actínido","Actínido","Actínido","Actínido","Actínido","Actínido","Actínido","Actínido","Actínido","Actínido",
+        "Actínido","Actínido","Actínido","Metal transición","Metal transición","Metal transición","Metal transición","Metal transición","Metal transición","Metal transición",
+        "Metal transición","Metal transición","Metal","Metal","Metal","Metal","Halógeno","Gas noble"
+    ];
+    const electronegativity = [2.20,0,0.98,1.57,2.04,2.55,3.04,3.44,3.98,0,0.93,1.31,1.61,1.90,2.19,2.58,3.16,0,0.82,1.00,1.36,1.54,1.63,1.66,1.55,1.83,1.88,1.91,1.90,1.65,1.81,2.01,2.18,2.55,2.96,3.00,0.82,0.95,1.22,1.33,1.6,2.16,1.9,2.2,2.28,2.20,1.93,1.69,1.78,1.96,2.05,2.1,2.66,2.6,0.79,0.89,1.1,1.12,1.13,1.14,1.13,1.17,1.2,1.2,1.1,1.22,1.23,1.24,1.25,1.1,1.27,1.3,1.5,2.36,1.9,2.2,2.2,2.28,2.54,2.0,1.62,1.8,2.33,2.02,2.0,2.2,0.7,0.9,1.1,1.3,1.5,1.38,1.36,1.28,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,1.3,2.2,2.2,2.2,2.2,2.2,2.2];
+    
+    const utilities = [
+        "Combustible para estrellas, hidrógeno líquido en cohetes, en el agua (H₂O). Esencial para la vida.", "Gas noble, usado en criogenia, globos, y como gas protector en soldadura.", "Baterías recargables (ion-litio), fármacos para trastornos bipolares.", "Aleaciones (berilio-cobre), ventanas de rayos X, componentes aeroespaciales.", "Fibras de vidrio, detergentes, conservante de madera (boro).", "Base de la química orgánica: plásticos, combustibles, ADN, acero.", "Componente de proteínas y ADN, fertilizantes, explosivos.", "Respiración celular, oxidante en combustión, producción de acero.", "Fluoración del agua, teflón, refrigerantes (CFC), pasta dental.", "Iluminación, láseres de gas, refrigerante criogénico.",
+        "Sal de mesa (NaCl), sodio metálico en lámparas de vapor, regulador de fluidos.", "Aleaciones ligeras, flashes fotográficos, suplemento nutricional.", "Envases de bebidas, aviones, utensilios de cocina, desodorantes.", "Circuitos integrados, paneles solares, siliconas, vidrio.", "Fertilizantes, ácido fosfórico, detergentes, fósforos.", "Ácido sulfúrico, vulcanización del caucho, fungicidas.", "Desinfección de agua (cloro), PVC, blanqueadores.", "Gas inerte en soldadura, iluminación, protección de documentos.", "Fertilizantes potásicos, jabones, sustitutos de la sal.", "Huesos y dientes (calcio), cemento, metalurgia, suplementos."
+    ];
+    const occurrences = [
+        "El elemento más abundante del universo. En la Tierra se encuentra en agua, materia orgánica y minerales.", "Segundo elemento más abundante, se extrae del gas natural. No se combina con otros.", "Se encuentra en sales de litio, minerales como espodumena. No en estado nativo.", "Minerales como berilo (esmeralda, aguamarina).", "Minerales como bórax y kernita. Usado en fibra de vidrio.", "Carbón, grafito, diamante, materia orgánica. Combustibles fósiles.", "Gas diatómico (N₂) en la atmósfera (78%). En proteínas y ADN.", "Gas en la atmósfera (21%). En agua, óxidos, minerales como hematita.", "Minerales como fluorita (CaF₂) y criolita.", "Gas traza en la atmósfera (0.0018%). Se obtiene por destilación del aire.",
+        "Sexto elemento más abundante en la corteza. En sal gema, feldespatos, agua de mar.", "En minerales como magnesita, dolomita. En agua de mar, clorofila.", "Tercer elemento más abundante en la corteza. En bauxita, arcillas.", "Segundo elemento más abundante en la corteza. En cuarzo, arena, silicatos.", "En apatita, huesos fósiles. No en estado nativo (reactivo).", "En depósitos de azufre nativo, sulfuros (pirita), yeso.", "En sal gema (NaCl), cloruros. Gas verde-amarillento.", "Gas noble, 0.93% en el aire. Se obtiene por fraccionamiento del aire.", "En silvina, carnalita. Se encuentra en minerales como feldespato potásico.", "En calcita, caliza, mármol. Esencial en conchas y esqueletos."
+    ];
+    for (let i = 20; i < 118; i++) {
+        utilities.push("Usos industriales, aleaciones, componentes electrónicos, catalizadores, medicina nuclear (isótopos).");
+        occurrences.push("Se encuentra en minerales específicos, como óxidos o sulfuros, y en menor proporción en la corteza terrestre.");
+    }
+    utilities[25] = "Acero, construcción, vehículos, maquinaria, hemoglobina (hierro).";
+    occurrences[25] = "Minerales como hematita, magnetita. Núcleo terrestre rico en hierro.";
+    utilities[28] = "Monedas, joyería, cableado eléctrico, tuberías, aleaciones (bronce).";
+    occurrences[28] = "Nativo (cobre nativo), minerales como calcopirita, malaquita.";
+    utilities[29] = "Monedas, joyería, electrónica, odontología, nanociencia.";
+    occurrences[29] = "Nativo (oro nativo), vetas de cuarzo, placeres aluviales.";
+    utilities[30] = "Galvanizado, baterías, aleaciones (latón), protector de corrosión.";
+    occurrences[30] = "Minerales como esfalerita (sulfuro de zinc).";
+    utilities[46] = "Joyas, catalizadores, componentes electrónicos, odontología.";
+    occurrences[46] = "Nativo, aleado con platino. Principal fuente en Sudáfrica y Rusia.";
+    
+    const fullElements = [];
+    for (let i = 0; i < 118; i++) {
+        fullElements.push({
+            z: i+1,
+            symbol: symbols[i],
+            name: elementNames[i],
+            config: configs[i],
+            mass: masses[i],
+            category: categories[i],
+            en: electronegativity[i] || "—",
+            desc: `${elementNames[i]} (${symbols[i]}) - ${categories[i]}. Número atómico ${i+1}, masa ${masses[i]} u. Configuración: ${configs[i]}.`,
+            utility: utilities[i],
+            occurrence: occurrences[i]
+        });
+    }
+
+    // --------------------------------------------------------------
+    // CONSTRUCCIÓN TABLA PERIÓDICA
+    // --------------------------------------------------------------
+    const gridContainer = document.getElementById('periodic-grid');
+    const lanthanideRow = document.getElementById('lanthanide-row');
+    const actinideRow = document.getElementById('actinide-row');
+    
+    for (let i = 0; i < 7*18; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'element empty-cell';
+        cell.style.opacity = '0.3';
+        cell.style.background = 'rgba(0,0,0,0.3)';
+        cell.innerHTML = '<span style="font-size:0.5rem;">—</span>';
+        gridContainer.appendChild(cell);
+    }
+    
+    function setElementCell(z, element) {
+        if (z >= 57 && z <= 71) return;
+        if (z >= 89 && z <= 103) return;
+        let row, col;
+        if (z === 1) { row=0; col=0; }
+        else if (z === 2) { row=0; col=17; }
+        else if (z >= 3 && z <= 10) { row=1; col = z-3; }
+        else if (z >= 11 && z <= 18) { row=2; col = z-11; }
+        else if (z >= 19 && z <= 36) { row=3; col = z-19; }
+        else if (z >= 37 && z <= 54) { row=4; col = z-37; }
+        else if (z >= 55 && z <= 56) { row=5; col = z-55; }
+        else if (z >= 72 && z <= 86) { row=5; col = z-55-16; }
+        else if (z >= 87 && z <= 88) { row=6; col = z-87; }
+        else if (z >= 104 && z <= 118) { row=6; col = z-104+3; }
+        else return;
+        const idx = row*18 + col;
+        const cell = gridContainer.children[idx];
+        if (cell) {
+            cell.innerHTML = `<div class="atomic-number">${element.z}</div><div class="symbol">${element.symbol}</div><div class="name-small">${element.name.substring(0,4)}</div>`;
+            cell.style.opacity = '1';
+            cell.style.background = 'var(--glass)';
+            cell.onclick = () => selectElement(element);
+            cell.classList.remove('empty-cell');
+        }
+    }
+    
+    fullElements.forEach(el => setElementCell(el.z, el));
+    
+    function buildSpecialRow(container, elements, startIndex) {
+        container.innerHTML = '';
+        for (let i = 0; i < 18; i++) container.appendChild(document.createElement('div'));
+        for (let idx = 0; idx < elements.length; idx++) {
+            const el = elements[idx];
+            const cell = container.children[idx + 2];
+            if (cell) {
+                cell.className = 'element';
+                cell.innerHTML = `<div class="atomic-number">${el.z}</div><div class="symbol">${el.symbol}</div><div class="name-small">${el.name.substring(0,4)}</div>`;
+                cell.onclick = () => selectElement(el);
+            }
+        }
+        const label = document.createElement('div');
+        label.className = 'section-label';
+        label.innerText = startIndex === 57 ? "LANTÁNIDOS" : "ACTÍNIDOS";
+        container.prepend(label);
+    }
+    buildSpecialRow(lanthanideRow, fullElements.slice(56, 71), 57);
+    buildSpecialRow(actinideRow, fullElements.slice(88, 103), 89);
+    
+    // --------------------------------------------------------------
+    // THREE.JS Y VISUALIZACIÓN
+    // --------------------------------------------------------------
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setClearColor(0x010105, 1);
+    document.body.appendChild(renderer.domElement);
+    const atomGroup = new THREE.Group();
+    scene.add(atomGroup);
+    const ambientLight = new THREE.AmbientLight(0x222222);
+    scene.add(ambientLight);
+    const light = new THREE.PointLight(0x88aaff, 1.2);
+    light.position.set(2,3,4);
+    scene.add(light);
+    camera.position.z = 9;
+    
+    function createOrbitalCloud(type, radius, count, color) {
+        const geometry = new THREE.BufferGeometry();
+        const positions = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+            let x, y, z;
+            if (type === 's') {
+                const r = Math.pow(Math.random(), 0.7) * radius;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                x = r * Math.sin(phi) * Math.cos(theta);
+                y = r * Math.sin(phi) * Math.sin(theta);
+                z = r * Math.cos(phi);
+            } else if (type === 'p') {
+                const r = (Math.random() * 0.7 + 0.3) * radius;
+                const axis = Math.floor(Math.random() * 3);
+                const sign = Math.random() > 0.5 ? 1 : -1;
+                if (axis === 0) { x = sign * r; y = (Math.random() - 0.5) * radius*0.6; z = (Math.random() - 0.5) * radius*0.6; }
+                else if (axis === 1) { y = sign * r; x = (Math.random() - 0.5) * radius*0.6; z = (Math.random() - 0.5) * radius*0.6; }
+                else { z = sign * r; x = (Math.random() - 0.5) * radius*0.6; y = (Math.random() - 0.5) * radius*0.6; }
+            } else {
+                const r = Math.random() * radius;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                x = r * Math.sin(phi) * Math.cos(theta);
+                y = r * Math.sin(phi) * Math.sin(theta);
+                z = r * Math.cos(phi);
+            }
+            positions[i*3] = x; positions[i*3+1] = y; positions[i*3+2] = z;
+        }
+        geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const material = new THREE.PointsMaterial({ color: color, size: 0.045, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending });
+        return new THREE.Points(geometry, material);
+    }
+    
+    let currentElement = fullElements[5];
+    let fusionAnimationActive = false;
+    
+    function setTableVisible(visible) {
+        const wrapper = document.getElementById('table-wrapper');
+        if (visible) {
+            wrapper.style.display = 'block';
+        } else {
+            wrapper.style.display = 'none';
+        }
+    }
+    
+    function goToMenu() {
+        if (fusionAnimationActive) return;
+        setTableVisible(true);
+        document.getElementById('info-panel').style.display = 'none';
+        camera.position.z = 9;
+        // No limpiar el átomo, se mantiene el último seleccionado
+    }
+    
+    document.getElementById('back-to-table-btn').addEventListener('click', () => {
+        if (fusionAnimationActive) return;
+        setTableVisible(true);
+    });
+    document.getElementById('menu-main-btn').addEventListener('click', goToMenu);
+    
+    function updateInfoPanel(el, fusionInfo = null) {
+        document.getElementById('info-panel').style.display = 'block';
+        document.getElementById('el-symbol').innerHTML = `${el.symbol} <span style="font-size:1rem;">(${el.z})</span>`;
+        document.getElementById('el-name').innerText = el.name;
+        document.getElementById('el-config').innerHTML = `⚛️ ${el.config}`;
+        const propsDiv = document.getElementById('props-container');
+        propsDiv.innerHTML = `
+            <div class="prop"><strong>Masa atómica</strong><br>${el.mass} u</div>
+            <div class="prop"><strong>Categoría</strong><br>${el.category}</div>
+            <div class="prop"><strong>Electronegatividad</strong><br>${el.en}</div>
+            <div class="prop"><strong>Bloque</strong><br>${el.config.includes('f')?'f':(el.config.includes('d')?'d':(el.config.includes('p')?'p':'s'))}</div>
+        `;
+        document.getElementById('utility-container').innerHTML = `<strong>🔧 Usos / Aplicaciones:</strong><br>${el.utility}`;
+        document.getElementById('occurrence-container').innerHTML = `<strong>🌍 Ocurrencia / Vida real:</strong><br>${el.occurrence}`;
+        document.getElementById('el-desc').innerHTML = el.desc;
+        
+        const fusionDiv = document.getElementById('fusion-origin');
+        if (fusionInfo) {
+            fusionDiv.style.display = 'block';
+            fusionDiv.innerHTML = fusionInfo;
+        } else {
+            fusionDiv.style.display = 'none';
+        }
+    }
+    
+    function renderAtom(el) {
+        while(atomGroup.children.length) atomGroup.remove(atomGroup.children[0]);
+        const nucleusGeo = new THREE.SphereGeometry(0.32, 32, 32);
+        const nucleusMat = new THREE.MeshStandardMaterial({ color: 0x88aaff, emissive: 0x2266aa, emissiveIntensity: 0.5 });
+        const nucleus = new THREE.Mesh(nucleusGeo, nucleusMat);
+        atomGroup.add(nucleus);
+        let orbitalInfo = "Orbitales: ";
+        if (el.z <= 2) { atomGroup.add(createOrbitalCloud('s', 1.8, 1400, 0x44aaff)); orbitalInfo += "1s"; }
+        else if (el.z <= 10) { atomGroup.add(createOrbitalCloud('s', 1.8, 1400, 0x44aaff)); atomGroup.add(createOrbitalCloud('s', 3.2, 2000, 0x66ffcc)); orbitalInfo += "1s, 2s"; if(el.z>=5) {atomGroup.add(createOrbitalCloud('p', 3.0, 1800, 0xff6680)); orbitalInfo += ", 2p";} }
+        else if (el.z <= 36) { atomGroup.add(createOrbitalCloud('s', 2.0, 1400, 0x44aaff)); atomGroup.add(createOrbitalCloud('s', 3.6, 2000, 0x66ffcc)); atomGroup.add(createOrbitalCloud('p', 4.0, 2200, 0xff8866)); orbitalInfo = "1s, 2s, 2p, 3s, 3p"; if(el.z>=21) atomGroup.add(createOrbitalCloud('s', 4.5, 1800, 0xffaa44));}
+        else { 
+            atomGroup.add(createOrbitalCloud('s', 2.2, 1600, 0x44aaff));
+            atomGroup.add(createOrbitalCloud('s', 3.8, 2100, 0x66ffcc));
+            atomGroup.add(createOrbitalCloud('p', 4.3, 2400, 0xff6680));
+            atomGroup.add(createOrbitalCloud('s', 5.5, 2000, 0xffaa66));
+            orbitalInfo = "Capas K, L, M, N (s, p, d)";
+        }
+        document.getElementById('orbital-info').innerHTML = `⚛️ ${orbitalInfo} | nube probabilidad`;
+    }
+    
+    function selectElement(el) {
+        if (fusionAnimationActive) return;
+        setTableVisible(false);
+        currentElement = el;
+        updateInfoPanel(el, null);
+        renderAtom(el);
+    }
+    
+    // Rellenar selector de fusión
+    const fusionSelect = document.getElementById('fusionTargetSelect');
+    fullElements.forEach(el => {
+        const option = document.createElement('option');
+        option.value = el.z;
+        option.textContent = `${el.symbol} - ${el.name}`;
+        fusionSelect.appendChild(option);
+    });
+    
+    async function animateFusion(elementA, elementB) {
+        fusionAnimationActive = true;
+        setTableVisible(false);
+        document.getElementById('info-panel').style.display = 'none';
+        const msgDiv = document.getElementById('fusionMessage');
+        msgDiv.style.display = 'block';
+        
+        const fusionBtn = document.getElementById('fusionBtn');
+        fusionBtn.disabled = true;
+        fusionBtn.textContent = "⚛️ Fusionando...";
+        
+        const originalCameraZ = camera.position.z;
+        camera.position.z = 5;
+        
+        const group = new THREE.Group();
+        const nucleusA = new THREE.Mesh(new THREE.SphereGeometry(0.35, 32, 32), new THREE.MeshStandardMaterial({ color: 0xffaa66, emissive: 0xff4422, emissiveIntensity: 0.6 }));
+        const nucleusB = new THREE.Mesh(new THREE.SphereGeometry(0.35, 32, 32), new THREE.MeshStandardMaterial({ color: 0x66aaff, emissive: 0x2266ff, emissiveIntensity: 0.6 }));
+        nucleusA.position.set(-1.2, 0, 0);
+        nucleusB.position.set(1.2, 0, 0);
+        group.add(nucleusA);
+        group.add(nucleusB);
+        scene.add(group);
+        
+        const particleCount = 800;
+        const particleGeo = new THREE.BufferGeometry();
+        const particlePos = new Float32Array(particleCount * 3);
+        for (let i = 0; i < particleCount; i++) {
+            particlePos[i*3] = (Math.random() - 0.5) * 4;
+            particlePos[i*3+1] = (Math.random() - 0.5) * 4;
+            particlePos[i*3+2] = (Math.random() - 0.5) * 4;
+        }
+        particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePos, 3));
+        const particleMat = new THREE.PointsMaterial({ color: 0xffaa44, size: 0.05, blending: THREE.AdditiveBlending });
+        const particles = new THREE.Points(particleGeo, particleMat);
+        scene.add(particles);
+        
+        const duration = 1500;
+        const startTime = performance.now();
+        
+        function updateFusion(now) {
+            const t = Math.min(1, (now - startTime) / duration);
+            const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+            const offset = 1.2 * (1 - ease);
+            nucleusA.position.x = -offset;
+            nucleusB.position.x = offset;
+            const intensity = ease * 1.5;
+            nucleusA.material.emissiveIntensity = 0.6 + intensity;
+            nucleusB.material.emissiveIntensity = 0.6 + intensity;
+            particles.rotation.y += 0.05;
+            particles.rotation.x += 0.03;
+            
+            if (t >= 1) {
+                scene.remove(group);
+                scene.remove(particles);
+                const newZ = Math.min(elementA.z + elementB.z, 118);
+                const newElement = fullElements[newZ-1];
+                currentElement = newElement;
+                const fusionText = `🔬 Formado por fusión nuclear entre ${elementA.symbol} (${elementA.name}) y ${elementB.symbol} (${elementB.name})`;
+                updateInfoPanel(newElement, fusionText);
+                renderAtom(newElement);
+                camera.position.z = originalCameraZ;
+                fusionBtn.disabled = false;
+                fusionBtn.textContent = "💥 Fusionar con este";
+                msgDiv.style.display = 'none';
+                fusionAnimationActive = false;
+                setTableVisible(false); // Mantener tabla oculta, mostramos el nuevo átomo
+                return;
+            }
+            requestAnimationFrame(updateFusion);
+        }
+        requestAnimationFrame(updateFusion);
+    }
+    
+    document.getElementById('fusionBtn').addEventListener('click', async () => {
+        if (!currentElement || fusionAnimationActive) return;
+        const targetZ = parseInt(fusionSelect.value);
+        const targetElement = fullElements[targetZ-1];
+        if (targetElement.z === currentElement.z) {
+            alert("Selecciona un elemento diferente para fusionar");
+            return;
+        }
+        await animateFusion(currentElement, targetElement);
+    });
+    
+    window.zoomToAtom = () => { camera.position.z = camera.position.z === 3.5 ? 9 : 3.5; };
+    function animate() {
+        requestAnimationFrame(animate);
+        atomGroup.rotation.y += 0.004;
+        atomGroup.rotation.x += 0.002;
+        atomGroup.children.forEach(child => { if(child.isPoints) child.material.opacity = 0.45 + Math.sin(Date.now() * 0.002) * 0.15; });
+        renderer.render(scene, camera);
+    }
+    animate();
+    window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+    
+    selectElement(fullElements[5]); // Carbono
+</script>
+</body>
+</html>
